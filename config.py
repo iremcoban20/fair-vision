@@ -1,3 +1,5 @@
+import mss
+
 PROFILLER = {
     "yayin": {
         "donma_sure": 5, "siyah_esik": 10, "tek_renk_std": 3,
@@ -23,3 +25,14 @@ BOLGE = None        # None = tüm ekran
 
 IZGARA = (3, 3)     # (satır, sütun)
 HUCRE_ESIK = 0.2    # bir hücrede değişen piksel yüzdesi bunu aşarsa hücre "canlı"
+
+# True: sadece sol üst 16:9 alan izlenir. main.py ve demo.py aynı alanı görür,
+# demo penceresi ve terminal bu alanın DIŞINDA durur.
+SUNUM_MODU = True
+
+if SUNUM_MODU ==True:
+    with mss.MSS() as _m:
+        _mon = _m.monitors[MONITOR_NO]
+    _gen = _mon["width"] // 2
+    BOLGE = {"top": _mon["top"], "left": _mon["left"],
+             "width": _gen, "height": _gen * 9 // 16}

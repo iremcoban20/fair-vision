@@ -7,7 +7,7 @@ import config
 
 class EkranYakalayici:
     def __enter__(self):
-        self.ekran = mss.mss()
+        self.ekran = mss.MSS()
         self.monitor = config.BOLGE or self.ekran.monitors[config.MONITOR_NO]
         return self
 

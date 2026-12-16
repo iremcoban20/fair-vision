@@ -37,13 +37,13 @@ def log_ayarla():
     log.addHandler(dosya)
 
 
-def durum_isle(durum, onceki_durum, olay_id, analizci, gecis_zamani):
+def durum_isle(durum, onceki_durum, olay_id, analizci, gecis_zamani, onceki_bitis):
     """Onaylı durum değiştiyse olayı kapatır/açar, yeni (onceki_durum, olay_id) döner."""
     if durum != onceki_durum:
         log.info("%s -> %s", onceki_durum, durum)
 
         if olay_id is not None:
-            database.olay_bitir(olay_id, gecis_zamani)
+            database.olay_bitir(olay_id, onceki_bitis)
             olay_id = None
 
         if durum != "NORMAL":
@@ -85,7 +85,8 @@ def izleme_dongusu(durdur: threading.Event):
                     try:
                         durum = filtre.isle(ham_durum, dongu_basi)
                         onceki_durum, olay_id = durum_isle(
-                            durum, onceki_durum, olay_id, analizci, filtre.gecis_zamani
+                            durum, onceki_durum, olay_id, analizci,
+                            filtre.gecis_zamani, filtre.onceki_bitis,
                         )
                         state.guncelle(durum, dongu_basi)
                     except Exception:

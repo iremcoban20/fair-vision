@@ -7,7 +7,9 @@ class DurumFiltresi:
         self.onayli = "NORMAL"
         self.aday = None
         self.aday_baslangic = None
-        self.gecis_zamani = None  # onaylanan son geçişin gerçek başlangıç anı
+        self.ayrilma_zamani = None  # ham durumun onaylı durumdan ilk ayrıldığı an
+        self.gecis_zamani = None    # yeni durumun gerçek başlangıç anı
+        self.onceki_bitis = None    # eski durumun gerçek bitiş anı
 
     def _gereken_sure(self, durum):
         if durum == "NORMAL":
@@ -19,7 +21,11 @@ class DurumFiltresi:
     def isle(self, ham, simdi):
         if ham == self.onayli:
             self.aday = None
+            self.ayrilma_zamani = None
             return self.onayli
+
+        if self.ayrilma_zamani is None:
+            self.ayrilma_zamani = simdi
 
         if ham != self.aday:
             self.aday = ham
@@ -28,6 +34,8 @@ class DurumFiltresi:
         if simdi - self.aday_baslangic >= self._gereken_sure(ham):
             self.onayli = ham
             self.gecis_zamani = self.aday_baslangic
+            self.onceki_bitis = self.ayrilma_zamani
             self.aday = None
+            self.ayrilma_zamani = None
 
         return self.onayli

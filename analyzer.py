@@ -14,6 +14,7 @@ class EkranAnalizci:
         self.hucre_esik = config.HUCRE_ESIK
         self.onceki = None
         self.degisim_zamani = None
+        self.canli_mi = False   # son karede ekran gerçekten hareketli miydi
         self.kernel = np.ones((3, 3), np.uint8)
 
     def canli_hucre_say(self, maske):
@@ -31,6 +32,8 @@ class EkranAnalizci:
         return sayac
 
     def analiz_et(self, frame, simdi):
+        self.canli_mi = False
+
         gri = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
         gri = cv2.resize(gri, (320, 180))
         gri = cv2.GaussianBlur(gri, (5, 5), 0)
@@ -49,6 +52,7 @@ class EkranAnalizci:
         if self.onceki is None:
             self.onceki = gri
             self.degisim_zamani = simdi
+            self.canli_mi = True
             return "NORMAL"
 
         if self.degisim_zamani is None:
@@ -57,14 +61,15 @@ class EkranAnalizci:
         fark = cv2.absdiff(gri, self.onceki)
         self.onceki = gri
 
-        _, esik = cv2.threshold(fark, 25, 255, cv2.THRESH_BINARY)
+        _, esik = cv2.threshold(fark, config.FARK_ESIK, 255, cv2.THRESH_BINARY)
         temiz = cv2.dilate(cv2.erode(esik, self.kernel), self.kernel, iterations=2)
 
         canli = self.canli_hucre_say(temiz)
-        print("canli hucre:", canli)   # ayar yaparken yorumu kaldır
+        # print("canli hucre:", canli)   # ayar yaparken yorumu kaldır
 
         if canli >= self.min_canli_hucre:
             self.degisim_zamani = simdi
+            self.canli_mi = True
             return "NORMAL"
 
         if simdi - self.degisim_zamani >= self.donma_sure:

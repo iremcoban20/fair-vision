@@ -4,6 +4,7 @@ class DurumFiltresi:
     def __init__(self, profil):
         self.onay_sure = profil["onay_sure"]
         self.toparlanma_sure = profil["toparlanma_sure"]
+        self.toparlanma_canli = profil.get("toparlanma_canli", False)
         self.onayli = "NORMAL"
         self.aday = None
         self.aday_baslangic = None
@@ -18,7 +19,13 @@ class DurumFiltresi:
             return 0  # donma_sure zaten analizcide bekletildi
         return self.onay_sure
 
-    def isle(self, ham, simdi):
+    def isle(self, ham, simdi, canli=True):
+        # Donmadan çıkış için analizcinin bekleme süresindeki "NORMAL"leri sayma:
+        # ekran o karede gerçekten hareketli değilse hâlâ donmuş say.
+        if (self.toparlanma_canli and self.onayli == "DONMA"
+                and ham == "NORMAL" and not canli):
+            ham = "DONMA"
+
         if ham == self.onayli:
             self.aday = None
             self.ayrilma_zamani = None

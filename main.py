@@ -83,7 +83,7 @@ def izleme_dongusu(durdur: threading.Event):
                         ardisik_hata += 1
 
                     try:
-                        durum = filtre.isle(ham_durum, dongu_basi)
+                        durum = filtre.isle(ham_durum, dongu_basi, analizci.canli_mi)
                         onceki_durum, olay_id = durum_isle(
                             durum, onceki_durum, olay_id, analizci,
                             filtre.gecis_zamani, filtre.onceki_bitis,

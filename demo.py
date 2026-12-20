@@ -10,7 +10,7 @@ from PIL import Image, ImageDraw, ImageFont
 import config
 
 PENCERE = "FAIR - Goruntu Isleme Demosu"
-ESIK = 25      # fark eşiği
+ESIK = config.FARK_ESIK   # fark eşiği (analyzer.py ile aynı)dem
 ARALIK = 1.0   # main.py ile aynı: kareler arası karşılaştırma süresi (sn)
 KERNEL = np.ones((3, 3), np.uint8)
 
@@ -305,6 +305,7 @@ with mss.MSS() as ekran:
 
     gecmis = deque()
     son_aktif = time.time()
+    onceki_demo_durum = None
 
     while True:
         kare = cv2.cvtColor(np.array(ekran.grab(ALAN)), cv2.COLOR_BGRA2BGR)
@@ -345,6 +346,10 @@ with mss.MSS() as ekran:
             durum, renk, aciklama = "DONMA", KIRMIZI, f"{PROFIL['donma_sure']} sn hareket yok"
         else:
             durum, renk, aciklama = "HAREKETSİZ", TURUNCU, "Donma sayacı işliyor"
+
+        if durum != onceki_demo_durum:
+            print(time.strftime("%H:%M:%S"), "DEMO:", onceki_demo_durum, "->", durum, flush=True)
+            onceki_demo_durum = durum
 
         paneller = [
             cv2.resize(kare, (PW, PH), interpolation=cv2.INTER_AREA),

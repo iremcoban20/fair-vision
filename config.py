@@ -21,9 +21,14 @@ PROFILLER = {
         "onay_sure": 5, "toparlanma_sure": 10, "min_canli_hucre": 2,
         "toparlanma_canli": False,
     },
+        "deneme": {
+        "donma_sure": 5, "siyah_esik": 10, "tek_renk_std": 3,
+        "onay_sure": 3, "toparlanma_sure": 8, "min_canli_hucre": 1,
+        "toparlanma_canli": True,
+    },
 }
 
-AKTIF_PROFIL = "yayin"
+AKTIF_PROFIL = "deneme"
 MONITOR_NO = 1
 BOLGE = None        # None = tüm ekran
 

@@ -1,97 +1,97 @@
-# FAIR – Screen Freeze & Black Screen Monitor
+# FAIR – Ekran Donma ve Siyah Ekran İzleme Sistemi
 
-FAIR watches a computer screen with image processing and detects **frozen screens**, **black screens** and **single-color screens** (white/blue screens, empty backgrounds). Results are written to a local SQLite database and exposed as JSON over a small HTTP API, so a mobile app can show live status, outage history and uptime reports.
+FAIR, bir bilgisayar ekranını görüntü işleme ile izleyerek **donmuş ekranı**, **siyah ekranı** ve **tek renk ekranı** (beyaz/mavi ekran, boş arka plan) tespit eder. Sonuçlar yerel bir SQLite veritabanına yazılır ve küçük bir HTTP API üzerinden JSON olarak paylaşılır. Böylece bir mobil uygulama anlık durumu, kesinti geçmişini ve uptime raporlarını gösterebilir.
 
-It is designed for operations monitoring teams, digital signage and kiosk managers, and broadcast/media operators.
+Operasyon izleme ekipleri, dijital tabela ve kiosk yöneticileri ile yayın ve medya süreç sorumluları için tasarlanmıştır.
 
-**Privacy by design:** FAIR never saves screenshots or recordings. Frames are analyzed in memory and discarded. Only status events (type, start, end) are stored.
+**Tasarımdan gelen gizlilik:** FAIR hiçbir zaman ekran görüntüsü ya da kayıt saklamaz. Kareler bellekte analiz edilip atılır. Yalnızca durum olayları (tür, başlangıç, bitiş) kaydedilir.
 
-> Status: the PC side (capture, analysis, API, database, demo) is working. The Android app is planned and not implemented yet.
+> Durum: PC tarafı (yakalama, analiz, API, veritabanı, demo) çalışıyor. Android uygulaması planlanıyor, henüz yapılmadı.
 
-## Architecture
+## Mimari
 
 ```
-PC (Windows, Python 3.10)                      Android phone (planned)
-1. MSS screen capture                          1. Retrofit API client
-2. OpenCV image analysis          Wi-Fi        2. Live status screen
-3. Freeze / black / single-color  ---------->  3. Outage history
-4. FastAPI (JSON)                 HTTP + JSON  4. Alert notifications
-5. SQLite event log                            5. Uptime and outage reports
+PC (Windows, Python 3.10)                      Android telefon (planlanan)
+1. MSS ile ekran yakalama                      1. Retrofit ile API bağlantısı
+2. OpenCV ile görüntü analizi     Wi-Fi        2. Anlık durum ekranı
+3. Donma / siyah / tek renk       ---------->  3. Kesinti geçmişi
+4. FastAPI (JSON)                 HTTP + JSON  4. Uyarı bildirimleri
+5. SQLite ile olay kaydı                       5. Uptime ve kesinti raporları
 ```
 
-## How detection works
+## Tespit nasıl çalışıyor
 
-Every second a frame is captured and processed:
+Her saniye bir kare yakalanır ve şu adımlardan geçer:
 
-1. Downscale to 320x180, convert to grayscale, apply Gaussian blur
-2. **Black screen:** mean brightness below `siyah_esik`
-3. **Single color:** brightness standard deviation below `tek_renk_std`
-4. **Freeze:**
-   - absolute difference with the previous frame
-   - threshold (`FARK_ESIK`) to get a binary change mask
-   - **erosion** removes tiny changes (blinking cursor, clock), **dilation** restores real motion areas
-   - the mask is split into a **3x3 grid**; a cell is "live" if enough pixels changed (`HUCRE_ESIK`)
-   - if fewer than `min_canli_hucre` cells are live for `donma_sure` seconds, the screen is frozen
+1. 320x180'e küçültme, gri seviyeye çevirme, Gaussian blur
+2. **Siyah ekran:** ortalama parlaklık `siyah_esik` değerinin altında
+3. **Tek renk:** parlaklığın standart sapması `tek_renk_std` değerinin altında
+4. **Donma:**
+   - önceki kareyle mutlak fark (`absdiff`)
+   - eşikleme (`FARK_ESIK`) ile ikili değişim maskesi
+   - **aşınma (erosion)** imleç yanıp sönmesi, saat gibi küçük değişimleri siler, **genişleme (dilation)** gerçek hareket bölgelerini geri toplar
+   - maske **3x3 ızgaraya** bölünür, bir hücrede yeterli piksel değiştiyse (`HUCRE_ESIK`) hücre "canlı" sayılır
+   - canlı hücre sayısı `donma_sure` saniye boyunca `min_canli_hucre` değerinin altında kalırsa ekran donmuştur
 
-Detected states: `NORMAL`, `DONMA` (freeze), `SIYAH_EKRAN` (black screen), `TEK_RENK` (single color), `HATA` (capture/analysis error).
+Tespit edilen durumlar: `NORMAL`, `DONMA`, `SIYAH_EKRAN`, `TEK_RENK`, `HATA` (yakalama/analiz hatası).
 
-### Debounce and event timing
+### Onay süresi (debounce) ve olay zamanları
 
-To avoid false alarms, states are confirmed before they are recorded:
+Yanlış alarmı önlemek için durumlar kaydedilmeden önce onaylanır:
 
-- Black screen, single color and errors must last `onay_sure` seconds without interruption. Shorter glitches are ignored.
-- Freeze needs no extra confirmation, `donma_sure` is already the waiting time.
-- Returning to `NORMAL` must last `toparlanma_sure` seconds. In the `yayin` profile the screen must also show real motion during that time, so one short movement does not close a freeze event.
-- Events are stored with the **real** start and end times, not the confirmation times, so durations and uptime stay accurate.
+- Siyah ekran, tek renk ve hata, `onay_sure` saniye kesintisiz sürmedikçe olay açılmaz. Daha kısa aksaklıklar yok sayılır.
+- Donma için ek onay yoktur, `donma_sure` zaten bekleme süresidir.
+- `NORMAL`'e dönüş `toparlanma_sure` saniye kesintisiz sürmelidir. `yayin` profilinde bu sürede ekranın gerçekten hareketli olması da gerekir, böylece tek bir kısa hareket donma olayını kapatmaz.
+- Olaylar onay anıyla değil **gerçek** başlangıç ve bitiş zamanlarıyla kaydedilir, böylece süreler ve uptime doğru kalır.
 
-## Usage profiles
+## Kullanım profilleri
 
-The same pipeline runs for every profile, only the thresholds differ. Select one with `AKTIF_PROFIL` in `config.py`.
+Her profilde aynı görüntü işleme hattı çalışır, yalnızca eşikler değişir. Profil `config.py` içindeki `AKTIF_PROFIL` ile seçilir.
 
-| Profile | For | `donma_sure` | `min_canli_hucre` | `onay_sure` | `toparlanma_sure` |
+| Profil | Kullanım | `donma_sure` | `min_canli_hucre` | `onay_sure` | `toparlanma_sure` |
 |---|---|---|---|---|---|
-| `yayin` | Broadcast, continuous video | 5 s | 3 | 3 s | 8 s |
-| `tabela` | Digital signage, slides | 90 s | 2 | 5 s | 10 s |
-| `kiosk` | Kiosks, mostly static screens | 300 s | 1 | 5 s | 10 s |
-| `operasyon` | Dashboards, monitoring walls | 30 s | 2 | 5 s | 10 s |
+| `yayin` | Yayın, sürekli hareketli video | 5 sn | 3 | 3 sn | 8 sn |
+| `tabela` | Dijital tabela, slaytlar | 90 sn | 2 | 5 sn | 10 sn |
+| `kiosk` | Kiosk, çoğunlukla sabit ekran | 300 sn | 1 | 5 sn | 10 sn |
+| `operasyon` | Dashboard, izleme panoları | 30 sn | 2 | 5 sn | 10 sn |
 
-These values are starting points and should be tuned on the real content. `donma_sure` must be longer than the longest time healthy content stays unchanged.
+Bu değerler başlangıç noktasıdır, gerçek içerikte ayarlanmalıdır. `donma_sure`, sağlıklı içeriğin değişmeden kalabildiği en uzun süreden büyük olmalıdır.
 
-## Installation
+## Kurulum
 
-Requirements: Python 3.10+ (developed and tested on Windows 10/11).
+Gereksinimler: Python 3.10+ (Windows 10/11 üzerinde geliştirildi ve test edildi).
 
 ```
 python -m pip install -r requirements.txt
 ```
 
-## Running
+## Çalıştırma
 
 ```
-python main.py     # monitoring + API + database
-python demo.py     # image processing demo, press q to quit
+python main.py     # izleme + API + veritabanı
+python demo.py     # görüntü işleme demosu, çıkış için q
 ```
 
-- `main.py` starts the monitoring thread and the API on `http://0.0.0.0:8000`. Interactive API docs: `http://localhost:8000/docs`.
-- On first start Windows Firewall asks for permission for port 8000. Allow private networks so a phone can connect.
-- Do not use `reload=True`, it would start the monitoring loop twice.
-- Logs go to the terminal and to `fair.log` (rotating, 1 MB x 3).
+- `main.py`, izleme thread'ini ve API'yi `http://0.0.0.0:8000` adresinde başlatır. Etkileşimli API dokümanı: `http://localhost:8000/docs`.
+- İlk çalıştırmada Windows Güvenlik Duvarı 8000 portu için izin ister. Telefonun bağlanabilmesi için özel ağlara izin ver.
+- `reload=True` kullanma, izleme döngüsü iki kez başlar.
+- Loglar terminale ve `fair.log` dosyasına yazılır (döner dosya, 1 MB x 3).
 
 ### Demo
 
-`demo.py` shows the six stages of the pipeline live (original, gray + blur, frame difference heat map, threshold, erosion, dilation + 3x3 grid) with brightness, contrast, live-cell and idle-time indicators. The demo window is excluded from screen capture (Windows API), so it does not capture itself. If that is not supported it falls back to monitoring the top-left 16:9 area. Resize the window by dragging its corner, true full-screen can produce a blank capture.
+`demo.py`, hattın altı aşamasını canlı gösterir (orijinal, gri + blur, kare farkı ısı haritası, eşikleme, aşınma, genişleme + 3x3 ızgara). Altta parlaklık, kontrast, canlı hücre ve hareketsiz süre göstergeleri bulunur. Demo penceresi ekran yakalamadan hariç tutulur (Windows API), bu yüzden kendi görüntüsünü yakalamaz. Bu desteklenmezse sol üst 16:9 alanı izlemeye döner. Pencereyi köşesinden sürükleyerek büyüt, gerçek tam ekran boş görüntü yakalamasına yol açabilir.
 
-The demo shows the instant decision, `main.py` records the confirmed decision after the debounce times above.
+Demo anlık kararı gösterir, `main.py` ise yukarıdaki onay sürelerinden geçmiş kararı kaydeder.
 
 ## API
 
-| Endpoint | Description |
+| Endpoint | Açıklama |
 |---|---|
-| `GET /status` | Current state: `durum`, `son_kontrol` (last check, Unix time), `son_olay` (last event) |
-| `GET /events?limit=50` | Latest events: `id`, `tur`, `baslangic`, `bitis` (Unix time, `null` while ongoing) |
-| `GET /report?saat=24` | Report for the last N hours: `kesinti_sayisi`, `toplam_kesinti_sn`, `uptime_yuzde` |
+| `GET /status` | Anlık durum: `durum`, `son_kontrol` (Unix zamanı), `son_olay` |
+| `GET /events?limit=50` | Son olaylar: `id`, `tur`, `baslangic`, `bitis` (Unix zamanı, devam ediyorsa `null`) |
+| `GET /report?saat=24` | Son N saatin raporu: `kesinti_sayisi`, `toplam_kesinti_sn`, `uptime_yuzde` |
 
-Example:
+Örnek:
 
 ```json
 {
@@ -101,44 +101,44 @@ Example:
 }
 ```
 
-`uptime_yuzde = 100 * (1 - total outage time / window)`. Time while FAIR itself is not running is not measured.
+`uptime_yuzde = 100 * (1 - toplam kesinti süresi / pencere süresi)`. FAIR'in kendisi çalışmıyorken geçen süre ölçülmez.
 
-## Configuration (`config.py`)
+## Ayarlar (`config.py`)
 
-| Setting | Meaning |
+| Ayar | Anlamı |
 |---|---|
-| `AKTIF_PROFIL` | Active profile name |
-| `MONITOR_NO` | Monitor to watch (1 = primary) |
-| `BOLGE` | Capture region, `None` = whole monitor |
-| `IZGARA` | Grid size, default `(3, 3)` |
-| `HUCRE_ESIK` | Percent of changed pixels that makes a grid cell live |
-| `FARK_ESIK` | Pixel difference that counts as a change |
-| `SUNUM_MODU` | `True` watches only the top-left 16:9 area (for single-monitor presentations) |
+| `AKTIF_PROFIL` | Aktif profilin adı |
+| `MONITOR_NO` | İzlenecek monitör (1 = ana monitör) |
+| `BOLGE` | Yakalama bölgesi, `None` = tüm monitör |
+| `IZGARA` | Izgara boyutu, varsayılan `(3, 3)` |
+| `HUCRE_ESIK` | Bir hücreyi "canlı" yapan değişen piksel yüzdesi |
+| `FARK_ESIK` | Değişim sayılan piksel farkı |
+| `SUNUM_MODU` | `True` olursa yalnızca sol üst 16:9 alan izlenir (tek monitörlü sunumlar için) |
 
-## Project structure
+## Proje yapısı
 
-| File | Purpose |
+| Dosya | Görevi |
 |---|---|
-| `main.py` | Monitoring loop in a thread + FastAPI server, logging, error recovery |
-| `capture.py` | Screen capture with MSS |
-| `analyzer.py` | Black screen, single color and freeze detection |
-| `debounce.py` | State confirmation filter |
-| `state.py` | Thread-safe current status |
-| `database.py` | SQLite event log and reports |
-| `api.py` | FastAPI endpoints |
-| `config.py` | Profiles and settings |
-| `demo.py` | Six-panel image processing demo |
+| `main.py` | Thread içinde izleme döngüsü + FastAPI sunucusu, loglama, hata toparlama |
+| `capture.py` | MSS ile ekran yakalama |
+| `analyzer.py` | Siyah ekran, tek renk ve donma tespiti |
+| `debounce.py` | Durum onay filtresi |
+| `state.py` | Thread'ler arası güvenli anlık durum |
+| `database.py` | SQLite olay kaydı ve raporlar |
+| `api.py` | FastAPI endpoint'leri |
+| `config.py` | Profiller ve ayarlar |
+| `demo.py` | Altı panelli görüntü işleme demosu |
 
-## Known limitations
+## Bilinen sınırlar
 
-- A screen that is legitimately static cannot be told apart from a frozen one by image analysis alone. Use the profile and `donma_sure` that match the content. On kiosks, black and single-color detection is the most reliable signal.
-- The API has no authentication, run it only on trusted networks.
-- Checks run once per second, so events shorter than that can be missed.
-- No automated tests yet.
+- Gerçekten sabit bir ekran ile donmuş bir ekran, yalnızca görüntü analiziyle ayırt edilemez. İçeriğe uygun profili ve `donma_sure` değerini seç. Kiosklarda en güvenilir sinyal siyah ve tek renk tespitidir.
+- API'de kimlik doğrulama yoktur, yalnızca güvenilir ağlarda çalıştır.
+- Kontrol saniyede bir yapılır, bundan kısa olaylar kaçabilir.
+- Henüz otomatik test yok.
 
-## Roadmap
+## Yol haritası
 
-- Add profile name and analysis metrics (brightness, contrast, live cells) to `/status`
-- Android app (Kotlin, Retrofit): live status, history, reports, notifications
-- Start-up profile option (`--profil`), device name for multi-screen setups
-- Authentication for the API
+- `/status` yanıtına profil adı ve analiz metrikleri (parlaklık, kontrast, canlı hücre) eklemek
+- Android uygulaması (Kotlin, Retrofit): anlık durum, geçmiş, rapor, bildirim
+- Başlatma parametresiyle profil seçimi (`--profil`), çoklu ekran için cihaz adı
+- API için kimlik doğrulama

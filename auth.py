@@ -20,8 +20,17 @@ def _baglan():
     return baglanti
 
 
+def _kod_al(db, anahtar):
+    satir = db.execute("SELECT deger FROM ayarlar WHERE anahtar = ?", (anahtar,)).fetchone()
+    if satir is not None:
+        return satir["deger"]
+    kod = secrets.token_hex(5).upper()
+    db.execute("INSERT INTO ayarlar (anahtar, deger) VALUES (?, ?)", (anahtar, kod))
+    return kod
+
+
 def baslat():
-    """Tabloları oluşturur. Kayıt kodunu döndürür (yoksa ilk seferde üretir)."""
+    """Tabloları oluşturur/yükseltir. (kayit_kodu, yetkili_kodu) döndürür."""
     with _baglan() as db:
         db.execute("""
             CREATE TABLE IF NOT EXISTS kullanicilar (
@@ -29,9 +38,14 @@ def baslat():
                 kullanici_adi TEXT NOT NULL COLLATE NOCASE UNIQUE,
                 tuz TEXT NOT NULL,
                 parola_ozeti TEXT NOT NULL,
-                olusturma REAL NOT NULL
+                olusturma REAL NOT NULL,
+                rol TEXT NOT NULL DEFAULT 'izleyici'
             )
         """)
+        sutunlar = {s["name"] for s in db.execute("PRAGMA table_info(kullanicilar)")}
+        if "rol" not in sutunlar:
+            db.execute("ALTER TABLE kullanicilar ADD COLUMN rol TEXT NOT NULL DEFAULT 'izleyici'")
+
         db.execute("""
             CREATE TABLE IF NOT EXISTS oturumlar (
                 token_ozeti TEXT PRIMARY KEY,
@@ -45,14 +59,7 @@ def baslat():
                 deger TEXT NOT NULL
             )
         """)
-        satir = db.execute(
-            "SELECT deger FROM ayarlar WHERE anahtar = 'kayit_kodu'"
-        ).fetchone()
-        if satir is None:
-            kod = secrets.token_hex(5).upper()
-            db.execute("INSERT INTO ayarlar (anahtar, deger) VALUES ('kayit_kodu', ?)", (kod,))
-            return kod
-        return satir["deger"]
+        return _kod_al(db, "kayit_kodu"), _kod_al(db, "yetkili_kodu")
 
 
 # --- Parola ---------------------------------------------------------------------
@@ -60,16 +67,16 @@ def _ozet(parola, tuz):
     return hashlib.pbkdf2_hmac("sha256", parola.encode("utf-8"), tuz, PBKDF2_TUR)
 
 
-def kullanici_olustur(kullanici_adi, parola):
+def kullanici_olustur(kullanici_adi, parola, rol):
     """Başarılıysa kullanıcı id'sini, ad alınmışsa None döndürür."""
     tuz = secrets.token_bytes(16)
     ozet = _ozet(parola, tuz)
     try:
         with _baglan() as db:
             imlec = db.execute(
-                "INSERT INTO kullanicilar (kullanici_adi, tuz, parola_ozeti, olusturma) "
-                "VALUES (?, ?, ?, ?)",
-                (kullanici_adi, tuz.hex(), ozet.hex(), time.time()),
+                "INSERT INTO kullanicilar (kullanici_adi, tuz, parola_ozeti, olusturma, rol) "
+                "VALUES (?, ?, ?, ?, ?)",
+                (kullanici_adi, tuz.hex(), ozet.hex(), time.time(), rol),
             )
             return imlec.lastrowid
     except sqlite3.IntegrityError:
@@ -77,10 +84,10 @@ def kullanici_olustur(kullanici_adi, parola):
 
 
 def parola_dogrula(kullanici_adi, parola):
-    """Doğruysa {'id', 'kullanici_adi'}, değilse None döndürür."""
+    """Doğruysa {'id', 'kullanici_adi', 'rol'}, değilse None döndürür."""
     with _baglan() as db:
         satir = db.execute(
-            "SELECT id, kullanici_adi, tuz, parola_ozeti FROM kullanicilar "
+            "SELECT id, kullanici_adi, tuz, parola_ozeti, rol FROM kullanicilar "
             "WHERE kullanici_adi = ?",
             (kullanici_adi,),
         ).fetchone()
@@ -92,19 +99,29 @@ def parola_dogrula(kullanici_adi, parola):
     beklenen = bytes.fromhex(satir["parola_ozeti"])
     gelen = _ozet(parola, bytes.fromhex(satir["tuz"]))
     if hmac.compare_digest(beklenen, gelen):
-        return {"id": satir["id"], "kullanici_adi": satir["kullanici_adi"]}
+        return {"id": satir["id"], "kullanici_adi": satir["kullanici_adi"], "rol": satir["rol"]}
     return None
 
 
-# --- Kayıt kodu -----------------------------------------------------------------
-def kayit_kodu_dogru_mu(kod):
+# --- Kodlar ---------------------------------------------------------------------
+def kod_rolu(kod):
+    """Yetkili kodu ise 'yetkili', kayıt kodu ise 'izleyici', değilse None döndürür."""
+    gelen = kod.strip().upper().encode("utf-8")
     with _baglan() as db:
-        satir = db.execute(
-            "SELECT deger FROM ayarlar WHERE anahtar = 'kayit_kodu'"
-        ).fetchone()
-    if satir is None:
-        return False
-    return hmac.compare_digest(satir["deger"].encode("utf-8"), kod.strip().upper().encode("utf-8"))
+        ayarlar = {
+            s["anahtar"]: s["deger"]
+            for s in db.execute(
+                "SELECT anahtar, deger FROM ayarlar "
+                "WHERE anahtar IN ('kayit_kodu', 'yetkili_kodu')"
+            )
+        }
+    yetkili = hmac.compare_digest(ayarlar.get("yetkili_kodu", "").encode("utf-8"), gelen)
+    izleyici = hmac.compare_digest(ayarlar.get("kayit_kodu", "").encode("utf-8"), gelen)
+    if yetkili:
+        return "yetkili"
+    if izleyici:
+        return "izleyici"
+    return None
 
 
 # --- Oturum (token) -------------------------------------------------------------
@@ -123,10 +140,10 @@ def oturum_ac(kullanici_id):
 
 
 def token_dogrula(token):
-    """Geçerliyse {'id', 'kullanici_adi'}, değilse None döndürür."""
+    """Geçerliyse {'id', 'kullanici_adi', 'rol'}, değilse None döndürür."""
     with _baglan() as db:
         satir = db.execute(
-            "SELECT k.id, k.kullanici_adi FROM oturumlar o "
+            "SELECT k.id, k.kullanici_adi, k.rol FROM oturumlar o "
             "JOIN kullanicilar k ON k.id = o.kullanici_id "
             "WHERE o.token_ozeti = ?",
             (_token_ozeti(token),),

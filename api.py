@@ -26,6 +26,10 @@ class KayitIstegi(BaseModel):
     kayit_kodu: str = Field(min_length=1, max_length=64)
 
 
+class CozumIstegi(BaseModel):
+    aciklama: Optional[str] = Field(default=None, max_length=300)
+
+
 def oturum_gerekli(kimlik: Optional[HTTPAuthorizationCredentials] = Depends(_sema)):
     basliklar = {"WWW-Authenticate": "Bearer"}
     if kimlik is None:
@@ -34,6 +38,12 @@ def oturum_gerekli(kimlik: Optional[HTTPAuthorizationCredentials] = Depends(_sem
     if kullanici is None:
         raise HTTPException(status_code=401, detail="Oturum geçersiz", headers=basliklar)
     kullanici["token"] = kimlik.credentials
+    return kullanici
+
+
+def yetkili_gerekli(kullanici: dict = Depends(oturum_gerekli)):
+    if kullanici["rol"] != "yetkili":
+        raise HTTPException(status_code=403, detail="Bu işlem için yetkin yok")
     return kullanici
 
 
@@ -49,16 +59,21 @@ def kayit(istek: KayitIstegi, request: Request):
     if kalan:
         raise HTTPException(status_code=429, detail=f"Çok fazla hatalı deneme. {kalan} sn sonra tekrar dene.")
 
-    if not auth.kayit_kodu_dogru_mu(istek.kayit_kodu):
+    rol = auth.kod_rolu(istek.kayit_kodu)
+    if rol is None:
         auth.hatali_deneme_kaydet(anahtar)
         raise HTTPException(status_code=403, detail="Kayıt kodu hatalı")
 
-    kullanici_id = auth.kullanici_olustur(istek.kullanici_adi, istek.parola)
+    kullanici_id = auth.kullanici_olustur(istek.kullanici_adi, istek.parola, rol)
     if kullanici_id is None:
         raise HTTPException(status_code=409, detail="Bu kullanıcı adı zaten alınmış")
 
     auth.hatali_deneme_temizle(anahtar)
-    return {"token": auth.oturum_ac(kullanici_id), "kullanici_adi": istek.kullanici_adi}
+    return {
+        "token": auth.oturum_ac(kullanici_id),
+        "kullanici_adi": istek.kullanici_adi,
+        "rol": rol,
+    }
 
 
 @app.post("/auth/giris")
@@ -74,7 +89,11 @@ def giris(istek: GirisIstegi, request: Request):
         raise HTTPException(status_code=401, detail="Kullanıcı adı veya parola hatalı")
 
     auth.hatali_deneme_temizle(anahtar)
-    return {"token": auth.oturum_ac(kullanici["id"]), "kullanici_adi": kullanici["kullanici_adi"]}
+    return {
+        "token": auth.oturum_ac(kullanici["id"]),
+        "kullanici_adi": kullanici["kullanici_adi"],
+        "rol": kullanici["rol"],
+    }
 
 
 @app.post("/auth/cikis", status_code=204)
@@ -84,7 +103,7 @@ def cikis(kullanici: dict = Depends(oturum_gerekli)):
 
 @app.get("/auth/ben")
 def ben(kullanici: dict = Depends(oturum_gerekli)):
-    return {"kullanici_adi": kullanici["kullanici_adi"]}
+    return {"kullanici_adi": kullanici["kullanici_adi"], "rol": kullanici["rol"]}
 
 
 # --- İzleme verisi (giriş gerekli) ---------------------------------------------------
@@ -93,6 +112,23 @@ def durum():
     veri = state.oku()
     veri["profil"] = config.AKTIF_PROFIL
     return veri
+
+
+@app.get("/arizalar", dependencies=[Depends(oturum_gerekli)])
+def arizalar():
+    return database.aktif_arizalari_getir()
+
+
+@app.post("/arizalar/{olay_id}/coz")
+def ariza_coz(olay_id: int, istek: CozumIstegi, kullanici: dict = Depends(yetkili_gerekli)):
+    sonuc = database.ariza_coz(olay_id, kullanici["kullanici_adi"], istek.aciklama)
+    if sonuc == "yok":
+        raise HTTPException(status_code=404, detail="Arıza bulunamadı")
+    if sonuc == "zaten":
+        raise HTTPException(status_code=409, detail="Bu arıza zaten kapatılmış")
+    if sonuc == "suruyor":
+        raise HTTPException(status_code=409, detail="Sorun hâlâ sürüyor, düzeldikten sonra kapatılabilir")
+    return {"tamam": True}
 
 
 @app.get("/events", dependencies=[Depends(oturum_gerekli)])

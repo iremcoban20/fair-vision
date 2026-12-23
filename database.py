@@ -24,7 +24,7 @@ def baslat():
             )
         """)
 
-        # Eski veritabanını yükselt: eski kayıtlar kapatılmış sayılır
+       
         sutunlar = {s["name"] for s in db.execute("PRAGMA table_info(olaylar)")}
         if "cozum_zamani" not in sutunlar:
             db.execute("ALTER TABLE olaylar ADD COLUMN cozum_zamani REAL")

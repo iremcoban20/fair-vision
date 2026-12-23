@@ -14,7 +14,7 @@ class EkranAnalizci:
         self.hucre_esik = config.HUCRE_ESIK
         self.onceki = None
         self.degisim_zamani = None
-        self.canli_mi = False   # son karede ekran gerçekten hareketli miydi
+        self.canli_mi = False  
         self.kernel = np.ones((3, 3), np.uint8)
 
     def canli_hucre_say(self, maske):
@@ -43,12 +43,11 @@ class EkranAnalizci:
             self.onceki = gri
             return "SIYAH_EKRAN"
 
-        # 2) Tek renk (beyaz/mavi ekran, boş arka plan)
         if gri.std() < self.tek_renk_std:
             self.onceki = gri
             return "TEK_RENK"
 
-        # 3) Donma: kare farkı + eşikleme + aşınma + genişleme + ızgara
+   
         if self.onceki is None:
             self.onceki = gri
             self.degisim_zamani = simdi
@@ -65,7 +64,7 @@ class EkranAnalizci:
         temiz = cv2.dilate(cv2.erode(esik, self.kernel), self.kernel, iterations=2)
 
         canli = self.canli_hucre_say(temiz)
-        # print("canli hucre:", canli)   # ayar yaparken yorumu kaldır
+        
 
         if canli >= self.min_canli_hucre:
             self.degisim_zamani = simdi

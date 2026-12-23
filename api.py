@@ -51,7 +51,7 @@ def _istemci(request: Request) -> str:
     return request.client.host if request.client else "bilinmiyor"
 
 
-# --- Kimlik ---------------------------------------------------------------------
+
 @app.post("/auth/kayit", status_code=201)
 def kayit(istek: KayitIstegi, request: Request):
     anahtar = f"kayit:{_istemci(request)}"
@@ -106,7 +106,7 @@ def ben(kullanici: dict = Depends(oturum_gerekli)):
     return {"kullanici_adi": kullanici["kullanici_adi"], "rol": kullanici["rol"]}
 
 
-# --- İzleme verisi (giriş gerekli) ---------------------------------------------------
+
 @app.get("/status", dependencies=[Depends(oturum_gerekli)])
 def durum():
     veri = state.oku()

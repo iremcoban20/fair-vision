@@ -10,18 +10,17 @@ from PIL import Image, ImageDraw, ImageFont
 import config
 
 PENCERE = "FAIR - Goruntu Isleme Demosu"
-ESIK = config.FARK_ESIK   # fark eşiği (analyzer.py ile aynı)dem
-ARALIK = 1.0   # main.py ile aynı: kareler arası karşılaştırma süresi (sn)
+ESIK = config.FARK_ESIK   
+ARALIK = 1.0   
 KERNEL = np.ones((3, 3), np.uint8)
 
-# True: demo penceresi ekran yakalamada görünmez (Windows 10 2004+ / Windows 11).
-# Çalışmazsa otomatik olarak sol üst 16:9 alana döner.
+
 YAKALAMADAN_GIZLE = True
 
 PROFIL = config.PROFILLER[config.AKTIF_PROFIL]
 SATIR, SUTUN = config.IZGARA
 
-# Renk paleti (RGB)
+
 ARKA = (22, 24, 30)
 KART = (34, 37, 46)
 KART_ACIK = (58, 63, 78)
@@ -38,8 +37,8 @@ UST_H = 54
 BASLIK_H = 42
 ALT_H = 132
 
-# --- Ekran ve pencere ölçüleri -------------------------------------------------
-DEMO_MONITOR_NO = 1   # demo hangi monitörde açılsın (ikinci monitör varsa 2)
+
+DEMO_MONITOR_NO = 1   
 
 with mss.MSS() as _m:
     MON = _m.monitors[config.MONITOR_NO]
@@ -48,24 +47,23 @@ with mss.MSS() as _m:
 _gen = MON["width"] // 2
 SOL_UST = {"top": MON["top"], "left": MON["left"], "width": _gen, "height": _gen * 9 // 16}
 
-# Yakalanan alan: main.py ile aynı olmalı
+
 TEK_MONITOR_TAM = (not config.BOLGE) and DEMO_MON == MON and YAKALAMADAN_GIZLE
 if config.BOLGE:
     ALAN = config.BOLGE
 elif DEMO_MON != MON:
-    ALAN = MON            # iki monitör: main.py gibi tüm monitörü izle
+    ALAN = MON           
 elif YAKALAMADAN_GIZLE:
-    ALAN = MON            # gizleme çalışırsa tüm ekran (aşağıda doğrulanır)
+    ALAN = MON           
 else:
     ALAN = SOL_UST
 
 if DEMO_MON == MON:
-    # tek monitör: demo, ekranın sağ tarafında açılır
     PENCERE_X = SOL_UST["left"] + SOL_UST["width"] + 10
     PENCERE_Y = MON["top"]
     SERBEST_W = MON["width"] - SOL_UST["width"] - 20
 else:
-    # ikinci monitör: demo o monitörü kullanır
+    
     PENCERE_X = DEMO_MON["left"]
     PENCERE_Y = DEMO_MON["top"]
     SERBEST_W = DEMO_MON["width"] - 20
@@ -78,7 +76,7 @@ W = 2 * PW + 3 * GAP
 H = UST_H + 3 * (BASLIK_H + PH + GAP) + ALT_H
 
 
-# --- Fontlar --------------------------------------------------------------------
+
 def font_yukle(boyut, kalin=False):
     adaylar = ["segoeuib.ttf", "arialbd.ttf"] if kalin else ["segoeui.ttf", "arial.ttf"]
     for ad in adaylar:
@@ -106,7 +104,7 @@ PANEL_BILGI = [
 ]
 
 
-# --- Yardımcılar ------------------------------------------------------------------
+
 def konum(k):
     sutun, satir = k % 2, k // 2
     x = GAP + sutun * (PW + GAP)
@@ -183,7 +181,7 @@ def tuval_ciz(paneller, m):
         d.text((x + 32, yb + 14), baslik, font=F_PANEL, fill=METIN, anchor="lm")
         d.text((x + 2, yb + 33), aciklama, font=F_ACIKLAMA, fill=SOLUK, anchor="lm")
 
-    # Alt gösterge paneli
+    
     y_d = H - ALT_H
     d.rounded_rectangle([GAP, y_d, W - GAP, H - GAP], radius=10, fill=KART)
 
@@ -195,7 +193,7 @@ def tuval_ciz(paneller, m):
     deger_x = bar_x + bar_w + 14
     satirlar = [y_d + 22 + 26 * i for i in range(4)]
 
-    # 1) Parlaklık
+    
     renk = YESIL if m["parlaklik"] >= PROFIL["siyah_esik"] else KIRMIZI
     d.text((x0, satirlar[0]), "Parlaklık", font=F_METRIK, fill=SOLUK, anchor="lm")
     cubuk(d, bar_x, satirlar[0], bar_w, m["parlaklik"] / 255, PROFIL["siyah_esik"] / 255, renk)
@@ -203,7 +201,7 @@ def tuval_ciz(paneller, m):
            f"{m['parlaklik']:.0f}  (siyah < {PROFIL['siyah_esik']})",
            font=F_METRIK_B, fill=renk, anchor="lm")
 
-    # 2) Kontrast
+    
     renk = YESIL if m["std"] >= PROFIL["tek_renk_std"] else KIRMIZI
     d.text((x0, satirlar[1]), "Kontrast (std)", font=F_METRIK, fill=SOLUK, anchor="lm")
     cubuk(d, bar_x, satirlar[1], bar_w, m["std"] / 64, PROFIL["tek_renk_std"] / 64, renk)
@@ -211,7 +209,7 @@ def tuval_ciz(paneller, m):
            f"{m['std']:.1f}  (tek renk < {PROFIL['tek_renk_std']})",
            font=F_METRIK_B, fill=renk, anchor="lm")
 
-    # 3) Canlı hücreler
+   
     n = SATIR * SUTUN
     kutu = max(6, min(18, bar_w // n - 4))
     for idx, (_, _, canli_mi) in enumerate(m["durumlar"]):
@@ -224,7 +222,7 @@ def tuval_ciz(paneller, m):
            f"{m['canli']}/{n}  (en az {PROFIL['min_canli_hucre']})",
            font=F_METRIK_B, fill=renk, anchor="lm")
 
-    # 4) Hareketsiz süre
+    
     oran = m["hareketsiz"] / PROFIL["donma_sure"]
     renk = KIRMIZI if oran >= 1 else (TURUNCU if oran > 0.05 else YESIL)
     d.text((x0, satirlar[3]), "Hareketsiz süre", font=F_METRIK, fill=SOLUK, anchor="lm")
@@ -233,7 +231,7 @@ def tuval_ciz(paneller, m):
            f"{min(m['hareketsiz'], 999):.1f} / {PROFIL['donma_sure']} sn",
            font=F_METRIK_B, fill=renk, anchor="lm")
 
-    # Durum rozeti
+    
     ry1, ry2 = y_d + 14, H - GAP - 14
     d.rounded_rectangle([rx, ry1, rx + rozet_w, ry2], radius=12, fill=m["durum_renk"])
     yazi_renk = (255, 255, 255) if m["durum_renk"] == KIRMIZI else KOYU
@@ -245,9 +243,8 @@ def tuval_ciz(paneller, m):
     return cv2.cvtColor(np.array(pil), cv2.COLOR_RGB2BGR)
 
 
-# --- Pencereyi yakalamadan gizleme ------------------------------------------------
+
 def yakalamadan_gizle():
-    """Demo penceresini ekran yakalamadan çıkarır. Başarılıysa True döner."""
     try:
         user32 = ctypes.windll.user32
         user32.FindWindowW.restype = ctypes.c_void_p
@@ -255,17 +252,16 @@ def yakalamadan_gizle():
         hwnd = user32.FindWindowW(None, PENCERE)
         if not hwnd:
             return False
-        return bool(user32.SetWindowDisplayAffinity(hwnd, 0x11))  # WDA_EXCLUDEFROMCAPTURE
+        return bool(user32.SetWindowDisplayAffinity(hwnd, 0x11))  
     except Exception:
         return False
 
 
-# --- Tuş kontrolü -----------------------------------------------------------------
+
 tam_ekran = False
 
 
 def tus_kontrol():
-    """q: çık, f: tam ekran aç/kapat. Çıkılacaksa True döner."""
     global tam_ekran
     tus = cv2.waitKey(30) & 0xFF
     if tus == ord("f"):
@@ -277,7 +273,6 @@ def tus_kontrol():
     return tus == ord("q")
 
 
-# --- Ana döngü --------------------------------------------------------------------
 with mss.MSS() as ekran:
     cv2.namedWindow(PENCERE, cv2.WINDOW_NORMAL | cv2.WINDOW_KEEPRATIO)
     cv2.resizeWindow(PENCERE, W, H)
@@ -313,7 +308,7 @@ with mss.MSS() as ekran:
         gri = cv2.cvtColor(kucuk, cv2.COLOR_BGR2GRAY)
         gri = cv2.GaussianBlur(gri, (5, 5), 0)
 
-        # Referans kare: yaklaşık 1 sn önceki kare
+       
         simdi = time.time()
         gecmis.append((simdi, gri))
         while len(gecmis) > 1 and simdi - gecmis[1][0] >= ARALIK:

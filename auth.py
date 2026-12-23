@@ -7,11 +7,11 @@ import time
 
 KIMLIK_DB = "kimlik.db"
 PBKDF2_TUR = 200_000
-EN_COK_HATALI = 5     # bu kadar hatalı denemede kilitlenir
-KILIT_SURESI = 300    # sn
+EN_COK_HATALI = 5    
+KILIT_SURESI = 300    
 
 _kilit = threading.Lock()
-_hatali_denemeler = {}   # {anahtar: [zaman, ...]}
+_hatali_denemeler = {}   
 
 
 def _baglan():
@@ -62,7 +62,7 @@ def baslat():
         return _kod_al(db, "kayit_kodu"), _kod_al(db, "yetkili_kodu")
 
 
-# --- Parola ---------------------------------------------------------------------
+
 def _ozet(parola, tuz):
     return hashlib.pbkdf2_hmac("sha256", parola.encode("utf-8"), tuz, PBKDF2_TUR)
 
@@ -93,7 +93,7 @@ def parola_dogrula(kullanici_adi, parola):
         ).fetchone()
 
     if satir is None:
-        _ozet(parola, b"\x00" * 16)   # var olmayan hesapta da benzer süre harca
+        _ozet(parola, b"\x00" * 16)   
         return None
 
     beklenen = bytes.fromhex(satir["parola_ozeti"])
@@ -103,7 +103,7 @@ def parola_dogrula(kullanici_adi, parola):
     return None
 
 
-# --- Kodlar ---------------------------------------------------------------------
+
 def kod_rolu(kod):
     """Yetkili kodu ise 'yetkili', kayıt kodu ise 'izleyici', değilse None döndürür."""
     gelen = kod.strip().upper().encode("utf-8")
@@ -124,7 +124,7 @@ def kod_rolu(kod):
     return None
 
 
-# --- Oturum (token) -------------------------------------------------------------
+
 def _token_ozeti(token):
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
@@ -156,7 +156,7 @@ def oturum_kapat(token):
         db.execute("DELETE FROM oturumlar WHERE token_ozeti = ?", (_token_ozeti(token),))
 
 
-# --- Hatalı deneme sınırı -------------------------------------------------------
+
 def kilit_kalan_sure(anahtar):
     """Kilitliyse kalan saniyeyi, değilse 0 döndürür."""
     simdi = time.time()

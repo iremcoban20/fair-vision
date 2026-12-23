@@ -4,7 +4,7 @@ PROFILLER = {
     "yayin": {
         "donma_sure": 5, "siyah_esik": 10, "tek_renk_std": 3,
         "onay_sure": 3, "toparlanma_sure": 8, "min_canli_hucre": 3,
-        "toparlanma_canli": True,   # donmadan çıkış için kesintisiz hareket şart
+        "toparlanma_canli": True,   
     },
     "tabela": {
         "donma_sure": 90, "siyah_esik": 10, "tek_renk_std": 3,
@@ -30,14 +30,13 @@ PROFILLER = {
 
 AKTIF_PROFIL = "deneme"
 MONITOR_NO = 1
-BOLGE = None        # None = tüm ekran
+BOLGE = None        
 
-IZGARA = (3, 3)     # (satır, sütun)
-HUCRE_ESIK = 0.2    # bir hücrede değişen piksel yüzdesi bunu aşarsa hücre "canlı"
-FARK_ESIK = 25      # iki kare arasındaki piksel farkı bunu aşarsa "değişti" sayılır
+IZGARA = (3, 3)     
+HUCRE_ESIK = 0.2    
+FARK_ESIK = 25      
 
-# False: tüm ekran izlenir (demo penceresi yakalamadan gizlendiği için sorun olmaz).
-# True : sadece sol üst 16:9 alan izlenir; demo penceresi ve terminal bu alanın DIŞINDA durmalı.
+
 SUNUM_MODU = False
 
 if SUNUM_MODU:

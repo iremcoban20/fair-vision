@@ -13,10 +13,10 @@ from api import app
 from capture import EkranYakalayici
 from debounce import DurumFiltresi
 
-KONTROL_ARALIGI = 1.0     # saniye
-HOST = "0.0.0.0"          # telefonun yerel ağdan erişebilmesi için
+KONTROL_ARALIGI = 1.0     
+HOST = "0.0.0.0"          
 PORT = 8000
-EN_COK_ARDISIK_HATA = 5   # bu kadar art arda hatada yakalayıcı yeniden kurulur
+EN_COK_ARDISIK_HATA = 5   
 
 log = logging.getLogger("fair")
 
@@ -38,7 +38,6 @@ def log_ayarla():
 
 
 def durum_isle(durum, onceki_durum, olay_id, analizci, gecis_zamani, onceki_bitis):
-    """Onaylı durum değiştiyse olayı kapatır/açar, yeni (onceki_durum, olay_id) döner."""
     if durum != onceki_durum:
         log.info("%s -> %s", onceki_durum, durum)
 
@@ -47,7 +46,6 @@ def durum_isle(durum, onceki_durum, olay_id, analizci, gecis_zamani, onceki_biti
             olay_id = None
 
         if durum != "NORMAL":
-            # Donma için başlangıç, ekranın son değiştiği an; diğerleri için geçişin gerçek başı
             baslangic = analizci.degisim_zamani if durum == "DONMA" else gecis_zamani
             olay_id = database.olay_baslat(durum, baslangic)
             state.olay_kaydet(durum, baslangic)
@@ -66,7 +64,6 @@ def izleme_dongusu(durdur: threading.Event):
 
     while not durdur.is_set():
         try:
-            # MSS nesnesi bu thread içinde oluşturulmalı
             with EkranYakalayici() as yakalayici:
                 ardisik_hata = 0
 
@@ -103,7 +100,7 @@ def izleme_dongusu(durdur: threading.Event):
             log.exception("Izleme dongusu yeniden baslatiliyor")
             durdur.wait(3)
 
-    # Program kapanırken açık olay varsa kapat
+    
     if olay_id is not None:
         try:
             database.olay_bitir(olay_id, time.time())
